@@ -37,3 +37,20 @@ test('Deezer top tracks picks exact artist with most fans', async () => {
   assert.match(calls[1], /artist\/2\/top\?limit=3/);
   assert.strictEqual(r.tracks[0].title, 'Eleven');
 });
+
+test('Deezer top tracks topped up from ranked search', async () => {
+  const fake = async (url) => {
+    let body;
+    if (url.includes('/search/artist')) body = { data: [{ id: 7, name: 'Krol', nb_fan: 1 }] };
+    else if (url.includes('/top')) body = { data: [{ id: 1, title: 'A', artist: { id: 7, name: 'Krol' } }] };
+    else body = { data: [
+      { id: 1, title: 'A', artist: { id: 7, name: 'Krol' } },
+      { id: 2, title: 'B', artist: { id: 99, name: 'Other' } },
+      { id: 3, title: 'C', artist: { id: 7, name: 'Krol' } },
+      { id: 4, title: 'D', artist: { id: 7, name: 'Krol' } },
+    ] };
+    return { ok: true, json: async () => body };
+  };
+  const r = await topTracks('Krol', 3, fake);
+  assert.deepStrictEqual(r.tracks.map((t) => t.title), ['A', 'C', 'D']);
+});

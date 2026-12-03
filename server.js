@@ -90,8 +90,8 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/api/config') {
       return send(res, 200, { spotifyClientId: SPOTIFY_CLIENT_ID, soundcloud: Boolean(SC_ID && SC_SECRET) });
     }
-    if (req.method === 'POST' && url.pathname === '/api/lineup') {
-      const { url: eventUrl } = await readJson(req);
+    if (url.pathname === '/api/lineup' && (req.method === 'POST' || req.method === 'GET')) {
+      const eventUrl = req.method === 'GET' ? url.searchParams.get('url') : (await readJson(req)).url;
       const html = await fetchPage(checkEventUrl(eventUrl));
       return send(res, 200, extractLineup(html));
     }
