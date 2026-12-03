@@ -37,11 +37,54 @@ $('event-form').addEventListener('submit', async (e) => {
     msg($('event-msg'), '');
     setArtists(data.title, data.artists);
   } catch (err) {
-    msg($('event-msg'), esc(err.message), 'error');
+    const blocked = /HTTP (403|429)/.test(err.message);
+    msg($('event-msg'), blocked
+      ? 'Le site de l\'événement a refusé notre serveur. Utilise le favori magique ci-dessus, ou tape les artistes toi-même.'
+      : esc(err.message), 'error');
+    if (blocked) $('bm-help').open = true;
   } finally {
     btn.disabled = false;
   }
 });
+
+// Bookmarklet: runs on the event page in the person's own browser, collects
+// links to /artists/<slug>, and comes back here with #t=title&a=name&a=name.
+function bookmarkletCode() {
+  const fn = function (origin) {
+    const seen = new Set();
+    const names = [];
+    document.querySelectorAll('a[href*="/artists/"]').forEach(function (a) {
+      const img = a.querySelector('img');
+      let n = ((a.innerText || '').trim().split('\n')[0] || (img && img.alt) || '').trim();
+      if (n && n.length < 80 && !seen.has(n.toLowerCase())) { seen.add(n.toLowerCase()); names.push(n); }
+    });
+    if (!names.length) { alert('Aucun artiste trouvé sur cette page.'); return; }
+    const og = document.querySelector('meta[property="og:title"]');
+    let t = (og && og.content) || document.title;
+    if (/·\s*Shotgun/i.test(t)) t = t.replace(/\s*·\s*Shotgun.*$/i, '').replace(/,\s*[^,]*$/, '');
+    const p = new URLSearchParams();
+    p.set('t', t.trim());
+    names.forEach(function (n) { p.append('a', n); });
+    location.href = origin + '/#' + p.toString();
+  };
+  return `javascript:(${fn.toString()})(${JSON.stringify(location.origin)})`.replace(/\s*\n\s*/g, ' ');
+}
+$('bm-link').href = bookmarkletCode();
+$('bm-link').addEventListener('click', (e) => { e.preventDefault(); alert('Glisse ce bouton dans ta barre de favoris, puis utilise-le sur une page Shotgun.'); });
+$('bm-copy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(bookmarkletCode()); $('bm-copy').textContent = 'Code copié ✓'; }
+  catch { prompt('Copie ce code :', bookmarkletCode()); }
+});
+
+function importFromHash() {
+  if (!location.hash.includes('a=')) return false;
+  const p = new URLSearchParams(location.hash.slice(1));
+  const names = p.getAll('a').map((s) => s.trim()).filter(Boolean);
+  history.replaceState(null, '', location.pathname + location.search);
+  if (!names.length) return false;
+  setArtists(p.get('t') || 'Mon événement', names);
+  return true;
+}
 
 $('manual-btn').addEventListener('click', () => {
   const names = $('manual').value.split(/\n|,/).map((s) => s.trim()).filter(Boolean);
@@ -315,6 +358,7 @@ $('download-txt').addEventListener('click', () => {
   try { state.config = await api('/api/config'); } catch { state.config = {}; }
   $('to-spotify').hidden = !state.config.spotifyClientId;
   $('to-soundcloud').hidden = !state.config.soundcloud;
+  if (importFromHash()) return;
   const params = new URLSearchParams(location.search);
   const isSpotify = params.has('code') || (params.has('error') && sessionStorage.getItem('e2p.spotify'));
   const isSoundcloud = params.get('resume') === 'soundcloud';

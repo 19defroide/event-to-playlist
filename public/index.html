@@ -24,6 +24,17 @@
         <textarea id="manual" rows="4" placeholder="Un artiste par ligne"></textarea>
         <button type="button" id="manual-btn" class="secondary">Utiliser ces artistes</button>
       </details>
+      <details id="bm-help">
+        <summary>Shotgun bloque le lien ? Utilise le favori magique</summary>
+        <p>Shotgun refuse parfois que notre serveur lise ses pages. Ce favori lit le lineup directement depuis ton navigateur, sur la page Shotgun que tu as ouverte.</p>
+        <p><b>Sur ordinateur :</b> glisse ce bouton dans ta barre de favoris : <a id="bm-link" class="bm" href="#">🎵 Lineup → playlist</a>. Ensuite, sur une page d'événement Shotgun, clique dessus.</p>
+        <p><b>Sur téléphone (Chrome) :</b></p>
+        <ol class="steps">
+          <li>Copie le code : <button type="button" class="secondary" id="bm-copy">Copier le code du favori</button></li>
+          <li>Ajoute cette page-ci en favori, puis modifie ce favori : nomme-le <b>lineup</b> et remplace l'URL par le code copié.</li>
+          <li>Sur la page de l'événement Shotgun, tape <b>lineup</b> dans la barre d'adresse et choisis le favori. Tu reviens ici avec le lineup.</li>
+        </ol>
+      </details>
       <p id="event-msg" class="msg" hidden></p>
     </section>
 

@@ -41,6 +41,17 @@ const BASE = `http://127.0.0.1:${PORT}`;
     route.fulfill({ status: 404, headers: cors, json: {} });
   });
   try {
+    // Bookmarklet: run it on a fake Shotgun page, check it lands back here with the lineup.
+    await page.goto(BASE);
+    const code = await page.getAttribute('#bm-link', 'href');
+    await page.route('https://shotgun.live/**', (r) => r.fulfill({ contentType: 'text/html; charset=utf-8', body: require('./fixtures').shotgunLinks }));
+    await page.goto('https://shotgun.live/en/events/automatic-26');
+    await page.evaluate(code.replace(/^javascript:/, ''));
+    await page.waitForURL(BASE + '/**');
+    await page.waitForSelector('#artists li');
+    const bm = await page.$$eval('#artists li', (els) => els.map((e) => e.firstChild.textContent.trim()));
+    console.log('bookmarklet artists:', bm, '| title:', await page.inputValue('#playlist-name'));
+    if (bm.length !== 4) throw new Error('bookmarklet');
     await page.goto(BASE);
     await page.fill('#event-url', 'https://shotgun.live/en/events/automatic-26');
     await page.click('#lineup-btn');
