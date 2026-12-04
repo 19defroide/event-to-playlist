@@ -10,77 +10,51 @@
   <main>
     <header>
       <h1>Event to playlist</h1>
-      <p class="sub">Colle le lien d'un événement, récupère une playlist des meilleurs sons du lineup.</p>
+      <p class="sub">Les meilleurs sons du lineup, en playlist Deezer.</p>
     </header>
 
     <section class="card" id="step-event">
-      <h2><span class="num">1</span> L'événement</h2>
-      <form id="event-form" class="row">
-        <input id="event-url" type="url" placeholder="https://shotgun.live/en/events/…" required />
-        <button type="submit" id="lineup-btn">Voir le lineup</button>
+      <form id="event-form">
+        <label for="event-input" class="big-label">Colle le lien de l'événement ou les noms des artistes</label>
+        <textarea id="event-input" rows="3" placeholder="https://shotgun.live/events/…&#10;ou : Peggy Gou, Bicep, Charlotte de Witte" required></textarea>
+        <button type="submit" id="go-btn" class="wide">C'est parti</button>
       </form>
-      <details>
-        <summary>Ou tape les artistes toi-même</summary>
-        <textarea id="manual" rows="4" placeholder="Un artiste par ligne"></textarea>
-        <button type="button" id="manual-btn" class="secondary">Utiliser ces artistes</button>
-      </details>
-      <details id="bm-help">
-        <summary>Shotgun bloque le lien ? Utilise le favori magique</summary>
-        <p>Shotgun refuse parfois que notre serveur lise ses pages. Ce favori lit le lineup directement depuis ton navigateur, sur la page Shotgun que tu as ouverte.</p>
-        <p><b>Sur ordinateur :</b> glisse ce bouton dans ta barre de favoris : <a id="bm-link" class="bm" href="#">🎵 Lineup → playlist</a>. Ensuite, sur une page d'événement Shotgun, clique dessus.</p>
-        <p><b>Sur téléphone (Chrome) :</b></p>
-        <ol class="steps">
-          <li>Copie le code : <button type="button" class="secondary" id="bm-copy">Copier le code du favori</button></li>
-          <li>Ajoute cette page-ci en favori, puis modifie ce favori : nomme-le <b>lineup</b> et remplace l'URL par le code copié.</li>
-          <li>Sur la page de l'événement Shotgun, tape <b>lineup</b> dans la barre d'adresse et choisis le favori. Tu reviens ici avec le lineup.</li>
-        </ol>
-      </details>
       <p id="event-msg" class="msg" hidden></p>
     </section>
 
-    <section class="card" id="step-artists" hidden>
-      <h2><span class="num">2</span> Lineup</h2>
+    <section class="card" id="step-songs" hidden>
       <input id="playlist-name" class="title-input" aria-label="Nom de la playlist" />
-      <ul id="artists" class="chips"></ul>
-      <form id="add-artist" class="row small">
-        <input id="add-artist-name" placeholder="Ajouter un artiste" />
-        <button type="submit" class="secondary">Ajouter</button>
-      </form>
       <div class="row small">
         <label for="per-artist">Titres par artiste</label>
         <select id="per-artist">
           <option>3</option><option selected>5</option><option>10</option>
         </select>
-        <button id="songs-btn" type="button">Trouver les meilleurs titres</button>
+        <span id="song-count" class="muted"></span>
       </div>
-    </section>
-
-    <section class="card" id="step-songs" hidden>
-      <h2><span class="num">3</span> Titres <span id="song-count" class="muted"></span></h2>
       <div id="songs"></div>
+      <form id="add-artist" class="row small">
+        <input id="add-artist-name" placeholder="Ajouter un artiste" />
+        <button type="submit" class="secondary">Ajouter</button>
+      </form>
     </section>
 
     <section class="card" id="step-export" hidden>
-      <h2><span class="num">4</span> Créer la playlist</h2>
+      <button type="button" class="platform deezer wide" id="to-deezer">Créer la playlist Deezer</button>
       <div class="platforms">
-        <button type="button" class="platform deezer" id="to-deezer">Envoyer vers Deezer</button>
         <button type="button" class="platform spotify" id="to-spotify" hidden>Spotify</button>
         <button type="button" class="platform soundcloud" id="to-soundcloud" hidden>SoundCloud</button>
       </div>
       <ol id="deezer-steps" class="steps" hidden>
-        <li>La liste des titres est copiée. Sur la page Tune My Music qui vient de s'ouvrir, choisis <b>Texte libre</b> si besoin, puis colle (Ctrl+V / ⌘V).</li>
-        <li>Choisis <b>Deezer</b> comme destination et connecte-toi à ton compte Deezer.</li>
-        <li>Vérifie la liste puis lance le transfert : la playlist apparaît dans ta bibliothèque Deezer.</li>
+        <li>Sur la page qui vient de s'ouvrir, colle la liste (elle est déjà copiée).</li>
+        <li>Choisis <b>Deezer</b> et connecte-toi. La playlist arrive dans ton Deezer.</li>
       </ol>
       <div id="deezer-extra" class="row small" hidden>
         <button type="button" class="secondary" id="copy-again">Copier à nouveau</button>
-        <button type="button" class="secondary" id="download-txt">Télécharger la liste (.txt)</button>
-        <a id="open-tmm" href="https://www.tunemymusic.com/transfer/freetext-to-deezer" target="_blank" rel="noopener">Ouvrir Tune My Music</a>
+        <button type="button" class="secondary" id="download-txt">Télécharger la liste</button>
+        <a id="open-tmm" href="https://www.tunemymusic.com/transfer/freetext-to-deezer" target="_blank" rel="noopener">Rouvrir la page</a>
       </div>
       <p id="export-msg" class="msg" hidden></p>
     </section>
-
-    <footer class="muted">Le classement des titres vient des « top titres » publics de Deezer.</footer>
   </main>
   <script src="/app.js"></script>
 </body>

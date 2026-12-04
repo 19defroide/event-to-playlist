@@ -1,6 +1,6 @@
 // Event to playlist, browser side.
 const $ = (id) => document.getElementById(id);
-const state = { title: '', artists: [], results: [], config: {} };
+const state = { title: '', results: [], config: {} };
 
 const norm = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 
@@ -18,143 +18,88 @@ async function api(path, opts) {
   return data;
 }
 
-// ---------- Step 1: event ----------
+// ---------- One box: a link or artist names ----------
+const JUNK = /^(line-?up|artistes?|artists?|suivre|follow|following|abonné|voir plus|see more|\d+)$/i;
+function parseArtists(text) {
+  const seen = new Set();
+  return text
+    .split(/\n|,|;|•|\||\s\/\s|\s+b2b\s+/i)
+    .map((s) => s.replace(/^[\s\-–*·]+/, '').trim())
+    .filter((s) => s && s.length <= 60 && !/^https?:\/\//i.test(s) && !JUNK.test(s))
+    .filter((s) => { const k = norm(s); if (!k || seen.has(k)) return false; seen.add(k); return true; });
+}
+
+const isLink = (text) => /^https?:\/\/\S+$/i.test(text.trim());
+
 $('event-form').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const btn = $('lineup-btn');
+  const text = $('event-input').value.trim();
+  if (!text) return;
+  const btn = $('go-btn');
   btn.disabled = true;
-  msg($('event-msg'), 'Lecture de la page…');
   try {
-    const data = await api('/api/lineup', {
-      method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ url: $('event-url').value }),
-    });
-    if (!data.artists.length) {
-      msg($('event-msg'), 'Pas de lineup trouvé sur cette page. Tape les artistes ci-dessous.', 'error');
-      $('step-event').querySelector('details').open = true;
+    if (!isLink(text)) {
+      msg($('event-msg'), '');
+      return start('Mon événement', parseArtists(text));
+    }
+    msg($('event-msg'), 'Lecture du lineup…');
+    let data = null;
+    try {
+      data = await api('/api/lineup', {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url: text }),
+      });
+    } catch { /* blocked or unreachable: ask for names below */ }
+    if (!data || !data.artists.length) {
+      msg($('event-msg'), 'Ce site ne nous laisse pas lire son lineup. Colle plutôt les noms des artistes dans la case, séparés par des virgules ou un par ligne.', 'error');
+      $('event-input').value = '';
+      $('event-input').focus();
       return;
     }
     msg($('event-msg'), '');
-    setArtists(data.title, data.artists);
-  } catch (err) {
-    const blocked = /HTTP (403|429)/.test(err.message);
-    msg($('event-msg'), blocked
-      ? 'Le site de l\'événement a refusé notre serveur. Utilise le favori magique ci-dessus, ou tape les artistes toi-même.'
-      : esc(err.message), 'error');
-    if (blocked) $('bm-help').open = true;
+    await start(data.title, data.artists);
   } finally {
     btn.disabled = false;
   }
 });
 
-// Bookmarklet: runs on the event page in the person's own browser, collects
-// links to /artists/<slug>, and comes back here with #t=title&a=name&a=name.
-function bookmarkletCode() {
-  const fn = function (origin) {
-    const seen = new Set();
-    const names = [];
-    document.querySelectorAll('a[href*="/artists/"]').forEach(function (a) {
-      const img = a.querySelector('img');
-      let n = ((a.innerText || '').trim().split('\n')[0] || (img && img.alt) || '').trim();
-      if (n && n.length < 80 && !seen.has(n.toLowerCase())) { seen.add(n.toLowerCase()); names.push(n); }
-    });
-    if (!names.length) { alert('Aucun artiste trouvé sur cette page.'); return; }
-    const og = document.querySelector('meta[property="og:title"]');
-    let t = (og && og.content) || document.title;
-    if (/·\s*Shotgun/i.test(t)) t = t.replace(/\s*·\s*Shotgun.*$/i, '').replace(/,\s*[^,]*$/, '');
-    const p = new URLSearchParams();
-    p.set('t', t.trim());
-    names.forEach(function (n) { p.append('a', n); });
-    location.href = origin + '/#' + p.toString();
-  };
-  return `javascript:(${fn.toString()})(${JSON.stringify(location.origin)})`.replace(/\s*\n\s*/g, ' ');
-}
-$('bm-link').href = bookmarkletCode();
-$('bm-link').addEventListener('click', (e) => { e.preventDefault(); alert('Glisse ce bouton dans ta barre de favoris, puis utilise-le sur une page Shotgun.'); });
-$('bm-copy').addEventListener('click', async () => {
-  try { await navigator.clipboard.writeText(bookmarkletCode()); $('bm-copy').textContent = 'Code copié ✓'; }
-  catch { prompt('Copie ce code :', bookmarkletCode()); }
-});
-
-function importFromHash() {
-  if (!location.hash.includes('a=')) return false;
-  const p = new URLSearchParams(location.hash.slice(1));
-  const names = p.getAll('a').map((s) => s.trim()).filter(Boolean);
-  history.replaceState(null, '', location.pathname + location.search);
-  if (!names.length) return false;
-  setArtists(p.get('t') || 'Mon événement', names);
-  return true;
-}
-
-$('manual-btn').addEventListener('click', () => {
-  const names = $('manual').value.split(/\n|,/).map((s) => s.trim()).filter(Boolean);
-  if (names.length) setArtists(state.title || 'Mon événement', names);
-});
-
-// ---------- Step 2: artists ----------
-function setArtists(title, artists) {
-  state.title = title || 'Event playlist';
-  state.artists = [...new Set(artists)];
+async function start(title, artists) {
+  if (!artists.length) return msg($('event-msg'), 'Aucun nom d\'artiste trouvé.', 'error');
+  state.title = title || 'Mon événement';
   $('playlist-name').value = state.title;
-  $('step-artists').hidden = false;
-  $('step-songs').hidden = true;
-  $('step-export').hidden = true;
-  renderArtists();
-  $('step-artists').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  state.results = artists.map((name) => ({ query: name, loading: true, tracks: [] }));
+  $('step-songs').hidden = false;
+  $('step-export').hidden = false;
+  $('deezer-steps').hidden = true;
+  $('deezer-extra').hidden = true;
+  msg($('export-msg'), '');
+  renderSongs();
+  $('step-songs').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  await loadSongs(state.results);
 }
 
-function renderArtists() {
-  $('artists').innerHTML = state.artists
-    .map((a, i) => `<li>${esc(a)} <button type="button" aria-label="Retirer ${esc(a)}" data-i="${i}">×</button></li>`)
-    .join('');
-}
-$('artists').addEventListener('click', (e) => {
-  const i = e.target.dataset.i;
-  if (i === undefined) return;
-  state.artists.splice(Number(i), 1);
-  renderArtists();
-});
-$('add-artist').addEventListener('submit', (e) => {
-  e.preventDefault();
-  const name = $('add-artist-name').value.trim();
-  if (name && !state.artists.includes(name)) state.artists.push(name);
-  $('add-artist-name').value = '';
-  renderArtists();
-});
-$('playlist-name').addEventListener('input', (e) => { state.title = e.target.value; });
-
-// ---------- Step 3: songs ----------
+// ---------- Songs ----------
 async function mapLimit(items, n, fn) {
-  const out = new Array(items.length);
   let next = 0;
   await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => {
-    while (next < items.length) {
-      const i = next++;
-      out[i] = await fn(items[i], i);
-    }
+    while (next < items.length) { const i = next++; await fn(items[i]); }
   }));
-  return out;
 }
 
-$('songs-btn').addEventListener('click', async () => {
-  const btn = $('songs-btn');
+async function loadSongs(entries) {
   const limit = $('per-artist').value;
-  btn.disabled = true;
-  $('step-songs').hidden = false;
-  $('songs').innerHTML = '<p class="muted">Recherche des titres…</p>';
-  state.results = await mapLimit(state.artists, 4, async (name) => {
-    try {
-      const r = await api(`/api/top?artist=${encodeURIComponent(name)}&limit=${limit}`);
-      r.tracks.forEach((t) => { t.on = true; });
-      return r;
-    } catch (err) {
-      return { query: name, artist: null, tracks: [], error: err.message };
-    }
-  });
-  btn.disabled = false;
+  entries.forEach((r) => { r.loading = true; });
   renderSongs();
-  $('step-export').hidden = false;
-});
+  await mapLimit(entries, 4, async (r) => {
+    try {
+      const data = await api(`/api/top?artist=${encodeURIComponent(r.query)}&limit=${limit}`);
+      Object.assign(r, data, { loading: false, error: null });
+      r.tracks.forEach((t) => { t.on = true; });
+    } catch (err) {
+      Object.assign(r, { loading: false, error: err.message, tracks: [] });
+    }
+    renderSongs();
+  });
+}
 
 function selectedSongs() {
   return state.results.flatMap((r) => r.tracks.filter((t) => t.on));
@@ -163,22 +108,28 @@ function selectedSongs() {
 function renderSongs() {
   $('songs').innerHTML = state.results.map((r, ri) => {
     let note = '';
-    if (r.error) note = `<div class="artist-note error">Erreur : ${esc(r.error)}</div>`;
-    else if (!r.artist) note = '<div class="artist-note error">Introuvable sur Deezer, ignoré.</div>';
+    if (r.loading) note = '<div class="muted">Recherche…</div>';
+    else if (r.error) note = `<div class="artist-note error">Erreur : ${esc(r.error)}</div>`;
+    else if (!r.artist) note = '<div class="artist-note error">Introuvable sur Deezer.</div>';
     else if (!r.exact) note = `<div class="artist-note">Trouvé : « ${esc(r.artist.name)} ». Vérifie que c'est le bon artiste.</div>`;
     const songs = r.tracks.map((t, ti) => `
       <li class="${t.on ? '' : 'off'}">
         <input type="checkbox" data-r="${ri}" data-t="${ti}" ${t.on ? 'checked' : ''} aria-label="Garder ${esc(t.title)}" />
         <span>${esc(t.title)}</span>
-        ${t.preview ? `<button type="button" class="secondary" data-play="${esc(t.preview)}" aria-label="Écouter un extrait">▶</button>` : ''}
+        ${t.preview ? `<button type="button" class="secondary play" data-play="${esc(t.preview)}" aria-label="Écouter un extrait">▶</button>` : ''}
       </li>`).join('');
-    return `<div class="artist-block"><div class="artist-name">${esc(r.query)}</div>${note}<ul class="songs">${songs}</ul></div>`;
+    return `<div class="artist-block">
+      <div class="artist-head"><span class="artist-name">${esc(r.query)}</span>
+        <button type="button" class="remove" data-remove="${ri}" aria-label="Retirer ${esc(r.query)}">×</button></div>
+      ${note}<ul class="songs">${songs}</ul></div>`;
   }).join('');
-  $('song-count').textContent = `(${selectedSongs().length})`;
+  $('song-count').textContent = `${selectedSongs().length} titres`;
 }
 
 let audio;
 $('songs').addEventListener('click', (e) => {
+  const rm = e.target.dataset.remove;
+  if (rm !== undefined) { state.results.splice(Number(rm), 1); return renderSongs(); }
   const src = e.target.dataset.play;
   if (src) {
     if (audio && audio.src === src && !audio.paused) { audio.pause(); return; }
@@ -192,8 +143,30 @@ $('songs').addEventListener('change', (e) => {
   if (r === undefined) return;
   state.results[r].tracks[t].on = e.target.checked;
   e.target.closest('li').classList.toggle('off', !e.target.checked);
-  $('song-count').textContent = `(${selectedSongs().length})`;
+  $('song-count').textContent = `${selectedSongs().length} titres`;
 });
+$('per-artist').addEventListener('change', () => loadSongs(state.results));
+$('playlist-name').addEventListener('input', (e) => { state.title = e.target.value; });
+$('add-artist').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const names = parseArtists($('add-artist-name').value)
+    .filter((n) => !state.results.some((r) => norm(r.query) === norm(n)));
+  $('add-artist-name').value = '';
+  const added = names.map((query) => ({ query, loading: true, tracks: [] }));
+  state.results.push(...added);
+  loadSongs(added);
+});
+
+// Older links that carry a lineup: /#t=Title&a=Artist&a=Artist
+function importFromHash() {
+  if (!location.hash.includes('a=')) return false;
+  const p = new URLSearchParams(location.hash.slice(1));
+  const names = p.getAll('a').map((s) => s.trim()).filter(Boolean);
+  history.replaceState(null, '', location.pathname + location.search);
+  if (!names.length) return false;
+  start(p.get('t') || 'Mon événement', names);
+  return true;
+}
 
 // ---------- Step 4: export ----------
 const PENDING = 'e2p.pending';

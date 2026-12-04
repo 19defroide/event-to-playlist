@@ -58,3 +58,12 @@ a { color: var(--accent); }
 .bm { display: inline-block; padding: 4px 10px; border: 1px dashed var(--accent); border-radius: 8px; text-decoration: none; }
 #bm-help p { margin: 8px 0; color: var(--text); }
 #bm-help .steps { color: var(--text); }
+.big-label { display: block; font-weight: 600; margin-bottom: 8px; }
+#event-input { margin: 0 0 10px; resize: vertical; }
+.wide { width: 100%; padding: 14px; font-size: 1.05rem; }
+.artist-head { display: flex; align-items: center; justify-content: space-between; }
+.remove { background: none; color: var(--muted); padding: 0 6px; font-size: 1.3rem; line-height: 1; }
+.play { padding: 2px 8px; margin-left: auto; }
+#songs { margin-top: 8px; }
+.platforms:empty, .platforms:not(:has(button:not([hidden]))) { display: none; }
+.platforms { margin-top: 10px; }
