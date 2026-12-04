@@ -14,10 +14,14 @@
     </header>
 
     <section class="card" id="step-event">
+      <label class="shot-btn" for="shot-input">📷 Envoyer une capture du lineup</label>
+      <input id="shot-input" type="file" accept="image/*" multiple hidden />
+      <p class="muted hint">Dans l'appli Shotgun, fais une capture d'écran du lineup (plusieurs si besoin), puis envoie-la ici.</p>
+      <div class="or"><span>ou</span></div>
       <form id="event-form">
-        <label for="event-input" class="big-label">Colle le lien de l'événement ou les noms des artistes</label>
-        <textarea id="event-input" rows="3" placeholder="https://shotgun.live/events/…&#10;ou : Peggy Gou, Bicep, Charlotte de Witte" required></textarea>
-        <button type="submit" id="go-btn" class="wide">C'est parti</button>
+        <label for="event-input" class="big-label">Colle un lien ou les noms des artistes</label>
+        <textarea id="event-input" rows="2" placeholder="Peggy Gou, Bicep, Charlotte de Witte" required></textarea>
+        <button type="submit" id="go-btn" class="secondary wide">C'est parti</button>
       </form>
       <p id="event-msg" class="msg" hidden></p>
     </section>

@@ -4,7 +4,9 @@
   "private": true,
   "description": "Paste an event link, get a playlist of the lineup's best songs.",
   "main": "server.js",
-  "engines": { "node": ">=18" },
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
     "start": "node server.js",
     "test": "node --test test/unit.test.js",

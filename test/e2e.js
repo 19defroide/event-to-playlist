@@ -52,7 +52,16 @@ const BASE = `http://127.0.0.1:${PORT}`;
     if (clip.split('\n').length !== 12) throw new Error('clipboard');
     await page.screenshot({ path: path.join(__dirname, 'mobile.png'), fullPage: true });
 
-    // 4. Blocked link: shows the "paste names" message.
+    // 4. Screenshot of a lineup, read in the browser.
+    await page.goto(BASE);
+    await page.setInputFiles('#shot-input', path.join(__dirname, 'fixture-lineup.png'));
+    await page.waitForSelector('#event-msg.ok', { timeout: 90000 });
+    const ocr = await names();
+    console.log('from screenshot:', ocr);
+    if (!ocr.includes('Francesco Del Garda') || ocr.length < 8 || ocr.some((n) => /suivre|lineup|€|23:59/i.test(n))) throw new Error('ocr');
+    await page.screenshot({ path: path.join(__dirname, 'ocr.png'), fullPage: true });
+
+    // 5. Blocked link: shows the "paste names" message.
     await page.goto(BASE);
     await page.fill('#event-input', 'https://blocked.example/events/x');
     await page.click('#go-btn');

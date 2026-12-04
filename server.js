@@ -73,13 +73,17 @@ async function fetchPage(url) {
   return res.text();
 }
 
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml',
+  '.wasm': 'application/wasm', '.gz': 'application/octet-stream',
+};
 
 function serveStatic(req, res, pathname) {
   const file = path.normalize(path.join(PUBLIC, pathname === '/' ? 'index.html' : pathname));
   if (!file.startsWith(PUBLIC)) return send(res, 403, 'Forbidden', 'text/plain');
   fs.readFile(file, (err, data) => {
     if (err) return send(res, 404, 'Not found', 'text/plain');
+    if (pathname.startsWith('/vendor/')) res.setHeader('cache-control', 'public, max-age=2592000');
     send(res, 200, data, MIME[path.extname(file)] || 'application/octet-stream');
   });
 }

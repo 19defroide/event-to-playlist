@@ -50,7 +50,9 @@ $('event-form').addEventListener('submit', async (e) => {
       });
     } catch { /* blocked or unreachable: ask for names below */ }
     if (!data || !data.artists.length) {
-      msg($('event-msg'), 'Ce site ne nous laisse pas lire son lineup. Colle plutôt les noms des artistes dans la case, séparés par des virgules ou un par ligne.', 'error');
+      msg($('event-msg'), /shotgun\./i.test(text)
+        ? 'Shotgun ne nous laisse pas lire ce lien. Envoie plutôt une capture d\'écran du lineup (bouton du haut).'
+        : 'Ce site ne nous laisse pas lire son lineup. Envoie une capture d\'écran du lineup, ou colle les noms des artistes.', 'error');
       $('event-input').value = '';
       $('event-input').focus();
       return;
@@ -155,6 +157,51 @@ $('add-artist').addEventListener('submit', (e) => {
   const added = names.map((query) => ({ query, loading: true, tracks: [] }));
   state.results.push(...added);
   loadSongs(added);
+});
+
+// ---------- Screenshot -> names (OCR runs in the browser) ----------
+const OCR_JUNK = /(€|\$|£|\b\d{1,2}[:h.]\d{2}\b|\b(lun|mar|mer|jeu|ven|sam|dim|mon|tue|wed|thu|fri|sat|sun)\.?\s+\d|tickets?|billets?|à partir|from\s|partager|share|lineup|line-up)/i;
+const OCR_WORDS = /^(suivre|suivi|follow|following|abonné|voir plus|voir tout|see more|show more|see all|artistes?|artists?|djs?|live|b2b|\W+)$/i;
+
+function namesFromOcr(text) {
+  return text.split('\n')
+    .map((l) => l.replace(/[|_~=«»“”"]+/g, ' ').replace(/\s+/g, ' ').trim())
+    .filter((l) => l.length >= 2 && l.length <= 40 && /\p{L}/u.test(l) && !OCR_JUNK.test(l) && !OCR_WORDS.test(l));
+}
+
+let tesseractLoad;
+function loadTesseract() {
+  tesseractLoad = tesseractLoad || new Promise((resolve, reject) => {
+    const sc = document.createElement('script');
+    sc.src = '/vendor/tesseract.min.js';
+    sc.onload = () => resolve(window.Tesseract);
+    sc.onerror = () => reject(new Error('Impossible de charger la lecture d\'image.'));
+    document.head.appendChild(sc);
+  });
+  return tesseractLoad;
+}
+
+$('shot-input').addEventListener('change', async (e) => {
+  const files = [...e.target.files];
+  e.target.value = '';
+  if (!files.length) return;
+  msg($('event-msg'), 'Lecture de la capture… (la première fois prend ~10 secondes)');
+  try {
+    const T = await loadTesseract();
+    const worker = await T.createWorker('eng', 1, {
+      workerPath: '/vendor/worker.min.js', corePath: '/vendor/core/', langPath: '/vendor/lang',
+    });
+    let text = '';
+    for (const f of files) text += (await worker.recognize(f)).data.text + '\n';
+    await worker.terminate();
+    const names = parseArtists(namesFromOcr(text).join('\n'));
+    if (!names.length) return msg($('event-msg'), 'Aucun nom trouvé sur cette image. Essaie une capture plus nette du lineup.', 'error');
+    $('event-input').value = names.join('\n');
+    msg($('event-msg'), `${names.length} artistes lus. Retire ceux qui sont faux avec ×.`, 'ok');
+    await start('Mon événement', names);
+  } catch (err) {
+    msg($('event-msg'), esc(err.message), 'error');
+  }
 });
 
 // Older links that carry a lineup: /#t=Title&a=Artist&a=Artist
